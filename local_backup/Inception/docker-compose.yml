@@ -1,0 +1,54 @@
+volumes:
+  mariadb-vol:
+  wordpress-vol:
+
+networks:
+  my_network:
+#services block
+services:
+  #1st service
+  mariadb:
+      build: ./requirements/mariadb/
+      container_name: mariadb
+      env_file: 
+        path: .env
+        required: true #default
+      volumes:
+        - mariadb-vol:/home/login/data
+      healthcheck:
+        #checks to run (to do)
+      networks:
+        - my_network
+
+  #2nd service
+  wordpress:
+      build: ./requirements/wordpress/
+      container_name: wordpress
+      env_file:
+        path: .env
+        required: true #default
+      depends_on:
+        mariadb:
+          condition: service_healthy 
+      volumes:
+        - wordpress-vol:/home/login/data
+      healthcheck:
+        #tests to run (to do)
+      networks:
+        - my_network
+  
+  #3rd service
+  nginx:
+      build: ./requirements/nginx/
+      container_name: nginx
+      env_file:
+        path: .env
+        required: true #default
+      depends_on:
+        wordpress:
+          condition: service_healthy
+      networks:
+        my_network:
+          driver: bridge
+      
+  
