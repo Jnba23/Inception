@@ -1,0 +1,121 @@
+networks:
+  my-bridge:
+    driver: bridge
+
+#services block
+services:
+  #1st service
+  mariadb:
+      build: ./srcs/requirements/mariadb/
+      image: mariadb:1.0
+      container_name: mdb-c
+      env_file: ./srcs/.env
+      networks:
+        - my-bridge
+      volumes:
+        - /home/${USER}/data/mdb:/var/lib/mysql
+      healthcheck:
+        test: ["CMD-SHELL", "mysqladmin ping -h localhost"]
+        interval: 5s
+        timeout: 3s
+        retries: 3
+      restart: on-failure
+
+  #2nd service
+  wordpress:
+      build: ./srcs/requirements/wordpress/
+      image: wordpress:1.0
+      container_name: wp-c
+      env_file: ./srcs/.env
+      depends_on:
+        mariadb:
+          condition: service_healthy
+      networks:
+        - my-bridge
+      volumes:
+        - /home/${USER}/data/wp:/var/www/html
+      healthcheck:
+        test: ["CMD-SHELL", "nc -z 127.0.0.1 9000 || exit 1"]
+        interval: 5s
+        timeout: 3s
+        retries: 3
+      restart: on-failure
+  
+  #3rd service
+  nginx:
+      build: ./srcs/requirements/nginx/
+      image: nginx:1.0
+      container_name: nginx-c
+      env_file: ./srcs/.env
+      ports:
+        - 443:443
+      depends_on:
+        wordpress:
+          condition: service_healthy
+      networks:
+        - my-bridge
+      volumes:
+        - /home/${USER}/data/wp:/var/www/html
+        - /home/${USER}/data/adminer:/var/www/adminer
+      restart: on-failure
+
+  #4th service
+  redis:
+    build: ./srcs/requirements/bonus/redis/
+    image: redis:1.0
+    container_name: redis-c
+    env_file: ./srcs/.env
+    ports:
+      - 6379:6379
+    networks:
+      - my-bridge
+    restart: on-failure
+  #5th service
+  ftp:
+    build: ./srcs/requirements/bonus/ftp/
+    image: ftp:1.0
+    container_name: ftp-c
+    env_file: ./srcs/.env
+    ports:
+      - "6666:21"
+      - "30000-30010:30000-30010"
+    networks:
+        - my-bridge
+    volumes:
+        - /home/${USER}/data/wp:/var/www/html
+    restart: on-failure
+  #6th service
+  adminer:
+    build: ./srcs/requirements/bonus/adminer/
+    image: adminer:1.0
+    container_name: adminer-c
+    env_file: ./srcs/.env
+    networks:
+      - my-bridge
+    ports:
+      - 5000:8080
+    volumes:
+      - /home/${USER}/data/adminer:/var/www/adminer
+    restart: on-failure
+  #7th service
+  portainer:
+    build: ./srcs/requirements/bonus/portainer/
+    image: portainer:1.0
+    container_name: portainer-c
+    env_file: ./srcs/.env
+    networks:
+      - my-bridge
+    ports:
+      - 9443:9443
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /home/${USER}/data/portainer
+  static-ws:
+    build: ./srcs/requirements/bonus/static_website/
+    image: static-ws:1.0
+    container_name: static-ws-c
+    env_file: ./srcs/.env
+    networks:
+      - my-bridge
+    ports:
+      - 80:80
